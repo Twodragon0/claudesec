@@ -1,3 +1,11 @@
+---
+title: Code Review Criteria
+description: Review criteria and CI checks for ClaudeSec changes
+tags:
+  - code-review
+  - ci
+---
+
 # Code Review Criteria
 
 What to check when reviewing a ClaudeSec change. It complements [CONTRIBUTING.md](CONTRIBUTING.md) (how to contribute) and [`.github/workflows/lint.yml`](.github/workflows/lint.yml) (what CI enforces). Where this file and CI disagree, CI is the current behavior: raise the mismatch in the review.
@@ -38,7 +46,7 @@ Reference: OWASP Top 10 (Injection), CWE-78, CWE-79.
 
 Reference: OWASP CICD-SEC-3, Dependency Chain Abuse.
 
-- [ ] Every third-party action is pinned to a full 40-character commit SHA, with a version comment where one applies, for example `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1`.
+- [ ] Every third-party action is pinned to a full 40-character commit SHA, with a version comment where one applies. See the checkout pin in [the CI workflow](.github/workflows/lint.yml) for an example.
 - [ ] A SHA bump is applied consistently, including `templates/` copies that mirror it (`test_ci_template_pin_policy.py`).
 - [ ] Binaries fetched with `curl` are pinned by version and sha256, verified before use, and the two values are bumped together (see `actionlint`).
 - [ ] Python tools are pinned in a `requirements*.txt` that `pip-audit` installs; a manifest only one job installs is otherwise never audited.
@@ -69,21 +77,17 @@ CLAUDESEC_DASHBOARD_OFFLINE=1 bash scanner/tests/test_generate_html_dashboard.sh
 
 ### CI jobs in `lint.yml`
 
-| Job | Runs on | Enforces |
-|-----|---------|----------|
-| `changes` | every run | Path buckets that gate the jobs below |
-| `dependency-review` | pull requests | Vulnerable or denied-license dependencies |
-| `npm-audit` | `npm_deps` | `npm audit --audit-level=high` |
-| `pip-audit` | `python_deps` | `pip-audit --strict` |
-| `shell-lint` | `shell` | ShellCheck v0.11.0, `severity: error` |
-| `python-lint` | `python` | Ruff with `ruff.toml` |
-| `ci-guards` | `ci_config` | `test_ci_*.py` guards, stdlib only |
-| `renderer-canary` | `ci_config` | Markdown guards against `markdown-it-py` |
-| `actionlint` | `ci_config` | Workflow lint, with a second pass for SC2154 |
-| `scanner-unit-tests` | `scanner` | Shell tests, pytest, 99% `scanner/lib` floor |
-| `scanner-shell-coverage` | `scanner` | kcov, 90% floor |
+Use [the CI workflow](.github/workflows/lint.yml) for current job IDs,
+versions, thresholds, and event conditions. List job IDs with Mike Farah's
+`yq` v4:
 
-The audit, lint, guard, and scanner jobs above also run on the weekly schedule. Docs-only PRs still run `markdown-lint`, `link-check`, `gitleaks`, `pii-check`, and `frontmatter-check`. A `skipping` heavy job is expected on unrelated changes.
+```bash
+yq -r '.jobs | keys | .[]' .github/workflows/lint.yml
+```
+
+Check the workflow's path filters and each job's `if:` condition to see which
+jobs run on docs-only changes. Review the final gate to see how it handles
+skipped jobs.
 
 ### Changes to gates
 
@@ -162,6 +166,6 @@ lychee "**/*.md"
 - [ ] New or updated actions are SHA-pinned, with `templates/` kept in step.
 - [ ] Security claims cite an authoritative source.
 - [ ] Required checks are green, and any skipped job is explained by its path gate.
-- [ ] An external action download `401` was rerun up to 2 times before triage.
+- [ ] For an external action download `401`, retry at most twice. If it persists, verify upstream access and the pinned revision, then hold approval until the cause is understood.
 - [ ] Open PRs stacked on this branch are retargeted before merging it.
 - [ ] Merge by squash with `--delete-branch`, then confirm the squash contains only this PR's files with `git show --stat --format="" <squash-sha>`.
