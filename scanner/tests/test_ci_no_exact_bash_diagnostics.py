@@ -22,7 +22,7 @@ Regression guard: two CI failures that were fixed must not silently return.
    `strip_inline_comment_sh` misreads inside a heredoc or multi-line string.
 
 2. Downloads piped straight into an extractor or shell, in
-   .github/workflows/*.y*ml and scripts/docker/*Dockerfile: `curl ... | tar`,
+   GitHub workflows, composite actions, workflow templates, and scripts/docker/*Dockerfile: `curl ... | tar`,
    `| sh`, `| bash`. Nothing can verify the bytes before they are consumed, and
    a pipeline fails on the wrong stage's exit code (PR #595 fixes the kcov one).
    Exact-match: an entry names a file and the whole `curl ... | tar` span, is
@@ -56,10 +56,11 @@ from _ci_guard_util import (  # noqa: E402
     apply_mutation,
     assert_disables,
     strip_inline_comment_sh,
+    workflow_and_action_files,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-THIS_FILE = Path(__file__).resolve().name
+THIS_FILE = Path(__file__).resolve().relative_to(REPO_ROOT)
 
 DIAGNOSTIC_PHRASES = (
     "integer expression expected",
@@ -135,7 +136,7 @@ def diagnostic_violations(root: Path) -> list:
     tests = root / "scanner" / "tests"
     for suffix, detect in ((".py", literal_diagnostics_py), (".sh", literal_diagnostics_sh)):
         for path in sorted(tests.rglob(f"*{suffix}")):
-            if path.name == THIS_FILE:
+            if path.relative_to(root) == THIS_FILE:
                 continue
             rel = path.relative_to(root).as_posix()
             hits = detect(path.read_text(encoding="utf-8"))
@@ -182,11 +183,17 @@ def piped_downloads(text: str) -> list:
 
 
 def download_targets(root: Path) -> list:
-    workflows = root / ".github" / "workflows"
-    docker = root / "scripts" / "docker"
-    return sorted(
-        [*workflows.glob("*.yml"), *workflows.glob("*.yaml"), *docker.glob("*Dockerfile")]
-    )
+    templates = (root / "templates").rglob("*")
+    workflow_templates = [
+        path
+        for path in templates
+        if path.is_file()
+        and path.suffix in (".yml", ".yaml")
+        and re.search(r"(?m)^jobs:[ 	]*(?:#.*)?$", path.read_text(encoding="utf-8"))
+    ]
+    workflows_and_actions = map(Path, workflow_and_action_files(root))
+    dockerfiles = (root / "scripts" / "docker").glob("*Dockerfile")
+    return sorted([*workflows_and_actions, *workflow_templates, *dockerfiles])
 
 
 def download_findings(root: Path) -> Counter:
@@ -296,11 +303,15 @@ class TestLiteralDiagnosticsDetector(unittest.TestCase):
             nested.mkdir(parents=True)
             (nested / "test_a.py").write_text("x = 'command not found'\n", encoding="utf-8")
             (nested / "test_b.sh").write_text('echo "too many arguments"\n', encoding="utf-8")
-            (nested / THIS_FILE).write_text("x = 'command not found'\n", encoding="utf-8")
+            (root / THIS_FILE).write_text("x = 'command not found'\n", encoding="utf-8")
+            (nested / THIS_FILE.name).write_text(
+                "x = 'command not found'\n", encoding="utf-8"
+            )
             self.assertEqual(
                 diagnostic_violations(root),
                 [
                     "scanner/tests/nested/test_a.py:1: command not found",
+                    f"scanner/tests/nested/{THIS_FILE.name}:1: command not found",
                     "scanner/tests/nested/test_b.sh:1: too many arguments",
                 ],
             )
@@ -317,8 +328,7 @@ class TestNoPipedDownloadsLive(unittest.TestCase):
         self.assertEqual(
             unallowed,
             [],
-            "download to a file and verify its sha256 before extracting or "
-            "running it. KNOWN_PENDING is only for what PR #595 is replacing.",
+            "download to a file and verify its sha256 before extracting or running it.",
         )
 
     def test_no_stale_entries(self):
@@ -490,10 +500,31 @@ class TestAllowlistIsExactMatch(unittest.TestCase):
     def test_fixed_line_makes_the_entry_stale(self):
         self.assertEqual(download_violations(Counter(), (self.ENTRY,)), ([], [self.ENTRY]))
 
-    def test_known_pending_only_names_the_kcov_download(self):
-        for path, span in KNOWN_PENDING:
-            with self.subTest(path=path):
-                self.assertIn("/SimonKagstrom/kcov/", span)
+    def test_no_pending_download_exceptions(self):
+        self.assertEqual(KNOWN_PENDING, ())
+
+    def test_discovery_includes_action_entrypoints_and_workflow_templates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = {
+                ".github/actions/example/action.yml": "runs:\n  using: composite\n",
+                ".github/actions/example/helper.yml": "runs:\n  using: composite\n",
+                "templates/example.yml": "jobs:\n  build: {}\n",
+                "templates/nested/example.yaml": "jobs: # workflow\n  build: {}\n",
+                "templates/settings.yml": "settings:\n  jobs: []\n",
+            }
+            for name, contents in sources.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(contents, encoding="utf-8")
+            self.assertEqual(
+                [path.relative_to(root).as_posix() for path in download_targets(root)],
+                [
+                    ".github/actions/example/action.yml",
+                    "templates/example.yml",
+                    "templates/nested/example.yaml",
+                ],
+            )
 
     def test_scan_reads_workflows_and_dockerfiles(self):
         with tempfile.TemporaryDirectory() as tmp:
