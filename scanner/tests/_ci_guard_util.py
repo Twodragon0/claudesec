@@ -147,7 +147,7 @@ def explicit_key_lines(text: str, *keys: str) -> list:
     return out
 
 
-def workflow_and_action_files() -> list:
+def workflow_and_action_files(root: Path | None = None) -> list:
     """Every file whose contents GitHub Actions executes as a workflow or a
     composite action, sorted.
 
@@ -168,11 +168,13 @@ def workflow_and_action_files() -> list:
     Composite actions are matched by their two canonical entrypoint names only
     (the names Actions resolves), so an unrelated helper YAML in that directory is
     not mistaken for executable workflow content."""
+    workflow_dir = WORKFLOW_DIR if root is None else root / ".github" / "workflows"
+    action_dir = ACTION_DIR if root is None else root / ".github" / "actions"
     out = []
     for name in ("*.yml", "*.yaml"):
-        out += glob(str(WORKFLOW_DIR / name))
+        out += glob(str(workflow_dir / name))
     for name in ("action.yml", "action.yaml"):
-        out += glob(str(ACTION_DIR / "**" / name), recursive=True)
+        out += glob(str(action_dir / "**" / name), recursive=True)
     return sorted(out)
 
 
