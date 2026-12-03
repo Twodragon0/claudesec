@@ -50,6 +50,18 @@ Thank you for your interest in contributing to ClaudeSec! This project aims to m
 - For PR review speed, post a checks snapshot comment using `.github/comment-templates/pr-checks-snapshot.md` and `gh pr checks <PR_NUMBER>`.
 - Keep this section aligned with `docs/github/ci-operations-playbook.md` to avoid duplicated-policy drift.
 
+#### Documentation-only PR validation example
+
+Use the actual head SHA and check results for your PR.
+
+- **Reviewed head:** `<head-sha>`
+- **Local validation:** Markdown lint and `git diff --check` passed.
+- **Regression test:** Not applicable for a documentation-only change.
+- **Remote checks:** `Lint` and `Security Scan Gate` passed.
+- **Skipped jobs:** `shell-lint` (no shell files changed), `scanner-unit-tests`
+  (no scanner paths changed). Record the condition for every skipped job in
+  the PR body's **Validation** section.
+
 #### File Naming
 
 - Use kebab-case: `threat-modeling.md`, not `ThreatModeling.md`
