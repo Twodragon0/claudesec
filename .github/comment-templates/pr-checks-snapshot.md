@@ -1,8 +1,17 @@
 # GitHub Checks Snapshot
 
-GitHub checks snapshot before merge (`gh pr checks <PR_NUMBER>`):
+Generate a read-only snapshot with Python 3.11+ and the GitHub CLI. Replace
+`604` with your pull request number.
+
+```bash
+python3 scripts/pr-checks-snapshot.py 604
+```
+
+Example snapshot:
 
 ```text
+Lint                        <pass|fail|skipped>   <duration>
+Security Scan Gate          <pass|fail|skipped>   <duration>
 shell-lint                  <pass|fail|skipped>   <duration>
 scanner-unit-tests          <pass|fail|skipped>   <duration>
 dashboard-regression-check  <pass|fail|skipped>   <duration>
