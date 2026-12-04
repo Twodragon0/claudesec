@@ -48,6 +48,26 @@ class TestPRChecksSnapshot(unittest.TestCase):
             SNAPSHOT.read_checks(605, "Twodragon0/claudesec")
         self.assertEqual(error.exception.code, message)
 
+    def test_missing_gh_reports_installation_requirement(self):
+        with (
+            mock.patch.object(
+                SNAPSHOT.subprocess, "run", side_effect=FileNotFoundError
+            ),
+            self.assertRaises(SystemExit) as error,
+        ):
+            SNAPSHOT.read_checks(605, "Twodragon0/claudesec")
+        self.assertEqual(error.exception.code, "GitHub CLI (gh) is required.")
+
+    def test_timeout_reports_error_and_bounds_the_subprocess(self):
+        timeout = subprocess.TimeoutExpired(["gh"], timeout=30)
+        with (
+            mock.patch.object(SNAPSHOT.subprocess, "run", side_effect=timeout) as run,
+            self.assertRaises(SystemExit) as error,
+        ):
+            SNAPSHOT.read_checks(605, "Twodragon0/claudesec")
+        self.assertEqual(error.exception.code, "Timed out reading GitHub checks.")
+        self.assertEqual(run.call_args.kwargs["timeout"], 30)
+
     def test_empty_result_reports_no_checks(self):
         result = subprocess.CompletedProcess(["gh"], 0, stdout="[]", stderr="")
         with (
