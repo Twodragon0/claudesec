@@ -67,7 +67,13 @@ ADJUDICATORS = (
 #: 4.2.0 (visible=True, commented=False, unterminated=False).
 #:
 #: Scope: that corpus at that seed. Not a general equivalence claim.
-ORACLE_VERSION = "4.2.0"
+#:
+#: 4.2.0 -> 4.3.0 re-adjudicated 2026-12-20 for Dependabot #609, same
+#: method and corpus: 14 vs 14 shapes, sha256 of json.dumps(sorted docs)
+#: `6f0e18c6ffc2038e` on both, symmetric difference empty in both
+#: directions. Oracle non-vacuity re-checked under 4.3.0
+#: (visible=True, commented=False, unterminated=False).
+ORACLE_VERSION = "4.3.0"
 
 
 def _oracle_problem() -> str | None:
