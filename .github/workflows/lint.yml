@@ -260,14 +260,18 @@ jobs:
       - name: Run pip-audit
         # CVE-2026-4539: pygments <=2.19.2 local ReDoS — no fix available yet
         # CVE-2026-3219: pip 26.0.1 tar+ZIP confusion — no fix version published yet
+        # CVE-2026-137940: Pillow 13.0.0 ImageMath INT32_MIN / -1 divide crash — no
+        #   fix version published yet (checked 2026-12-25). Not reachable here: the
+        #   only PIL users are the two PPT generator scripts, which use Image,
+        #   ImageDraw and ImageFont on local inputs and never call ImageMath.
         #
-        # VERDICT SUPPRESSED — WHAT EACH `--ignore-vuln` HIDES: exactly those two
+        # VERDICT SUPPRESSED — WHAT EACH `--ignore-vuln` HIDES: exactly those three
         # CVEs, and it keeps hiding them SILENTLY once a fix ships — pip-audit does
         # not warn that an ignore has become unnecessary. So each entry is an
-        # un-expiring exemption on the REQUIRED `Lint` check. Re-check both at the
+        # un-expiring exemption on the REQUIRED `Lint` check. Re-check each at the
         # quarterly guard audit and delete the flag once a fix version exists;
         # the note above records why each was added, not that it is still needed.
-        run: pip-audit --strict --desc --ignore-vuln CVE-2026-4539 --ignore-vuln CVE-2026-3219
+        run: pip-audit --strict --desc --ignore-vuln CVE-2026-4539 --ignore-vuln CVE-2026-3219 --ignore-vuln CVE-2026-137940
 
   shell-lint:
     runs-on: ubuntu-latest
