@@ -73,7 +73,13 @@ ADJUDICATORS = (
 #: `6f0e18c6ffc2038e` on both, symmetric difference empty in both
 #: directions. Oracle non-vacuity re-checked under 4.3.0
 #: (visible=True, commented=False, unterminated=False).
-ORACLE_VERSION = "4.3.0"
+#:
+#: 4.3.0 -> 4.4.0 re-adjudicated 2026-12-25 for Dependabot #614, same
+#: method and corpus: 14 vs 14 shapes, sha256 of json.dumps(sorted docs)
+#: `6f0e18c6ffc2038e` on both, symmetric difference empty in both
+#: directions. Oracle non-vacuity re-checked under 4.4.0
+#: (visible=True, commented=False, unterminated=False).
+ORACLE_VERSION = "4.4.0"
 
 
 def _oracle_problem() -> str | None:
