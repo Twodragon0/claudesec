@@ -9,10 +9,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
-from PIL import Image, ImageDraw, ImageFont
-
-
 ROOT = Path(__file__).resolve().parents[1]
+Image = None
+ImageDraw = None
+ImageFont = None
+FONT = None
+FONT_SMALL = None
 DEFAULT_TEMPLATE_NAME = "버디 방향성 2026.pptx"
 TEMPLATE_HINT = "$CLAUDESEC_PPT_TEMPLATE or ~/Downloads/버디 방향성 2026.pptx"
 
@@ -210,7 +212,29 @@ def qn(prefix: str, tag: str) -> str:
     return f"{{{NS[prefix]}}}{tag}"
 
 
+def _require_pillow() -> None:
+    """Import Pillow only when a raster slide asset is actually built."""
+    global Image, ImageDraw, ImageFont, FONT, FONT_SMALL
+    if Image is not None:
+        return
+    try:
+        from PIL import Image as pil_image
+        from PIL import ImageDraw as pil_draw
+        from PIL import ImageFont as pil_font
+    except ImportError as exc:
+        raise ImportError(
+            "Pillow is required to render seminar slide images. "
+            "Install the pinned CI dependency before running this generator."
+        ) from exc
+    Image = pil_image
+    ImageDraw = pil_draw
+    ImageFont = pil_font
+    FONT = load_font(42)
+    FONT_SMALL = load_font(28)
+
+
 def load_font(size: int) -> ImageFont.FreeTypeFont:
+    _require_pillow()
     candidates = [
         "/System/Library/Fonts/AppleSDGothicNeo.ttc",
         "/System/Library/Fonts/Supplemental/AppleGothic.ttf",
@@ -222,11 +246,8 @@ def load_font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
-FONT = load_font(42)
-FONT_SMALL = load_font(28)
-
-
 def prepare_image(src: Path, out_path: Path, canvas_size: tuple[int, int], label: str) -> None:
+    _require_pillow()
     img = Image.open(src).convert("RGB")
     canvas = Image.new("RGB", canvas_size, (14, 16, 31))
     margin = 34

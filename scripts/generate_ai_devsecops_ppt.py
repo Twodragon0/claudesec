@@ -7,10 +7,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PIL import Image, ImageDraw, ImageFont
-
-
 ROOT = Path(__file__).resolve().parents[1]
+Image = None
+ImageDraw = None
+ImageFont = None
 ASSETS = ROOT / "assets"
 REPORTS = ROOT / "docs" / "reports"
 OUTPUT_PPTX = REPORTS / "ai-devsecops-work-improvement.pptx"
@@ -56,20 +56,48 @@ def font_path() -> str:
     raise FileNotFoundError("No usable Korean font found.")
 
 
-FONT_FILE = font_path()
+FONT_FILE = None
+TITLE_FONT = None
+SUBTITLE_FONT = None
+BODY_FONT = None
+BODY_SMALL_FONT = None
+BODY_TINY_FONT = None
+SECTION_FONT = None
+BIG_NUMBER_FONT = None
+
+
+def _require_pillow() -> None:
+    """Import Pillow and load fonts only when a slide raster is rendered."""
+    global Image, ImageDraw, ImageFont, FONT_FILE
+    global TITLE_FONT, SUBTITLE_FONT, BODY_FONT, BODY_SMALL_FONT
+    global BODY_TINY_FONT, SECTION_FONT, BIG_NUMBER_FONT
+    if Image is not None:
+        return
+    try:
+        from PIL import Image as pil_image
+        from PIL import ImageDraw as pil_draw
+        from PIL import ImageFont as pil_font
+    except ImportError as exc:
+        raise ImportError(
+            "Pillow is required to render AI-DevSecOps slide images. "
+            "Install the pinned CI dependency before running this generator."
+        ) from exc
+    Image = pil_image
+    ImageDraw = pil_draw
+    ImageFont = pil_font
+    FONT_FILE = font_path()
+    TITLE_FONT = load_font(56)
+    SUBTITLE_FONT = load_font(26)
+    BODY_FONT = load_font(30)
+    BODY_SMALL_FONT = load_font(26)
+    BODY_TINY_FONT = load_font(22)
+    SECTION_FONT = load_font(20)
+    BIG_NUMBER_FONT = load_font(74)
 
 
 def load_font(size: int) -> ImageFont.FreeTypeFont:
+    _require_pillow()
     return ImageFont.truetype(FONT_FILE, size=size)
-
-
-TITLE_FONT = load_font(56)
-SUBTITLE_FONT = load_font(26)
-BODY_FONT = load_font(30)
-BODY_SMALL_FONT = load_font(26)
-BODY_TINY_FONT = load_font(22)
-SECTION_FONT = load_font(20)
-BIG_NUMBER_FONT = load_font(74)
 
 
 def line_height(font: ImageFont.FreeTypeFont, extra: int = 8) -> int:
@@ -125,9 +153,12 @@ def bullet_block(
     y: int,
     width: int,
     bullets: list[str],
-    font: ImageFont.FreeTypeFont = BODY_FONT,
+    font: ImageFont.FreeTypeFont | None = None,
     fill: str = TEXT,
 ) -> int:
+    _require_pillow()
+    if font is None:
+        font = BODY_FONT
     cursor = y
     bullet_r = 6
     for bullet in bullets:
@@ -143,6 +174,7 @@ def rounded_rect(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int], fill
 
 
 def add_logo(base: Image.Image, path: Path, box: tuple[int, int, int, int]) -> None:
+    _require_pillow()
     logo = Image.open(path).convert("RGBA")
     max_w = box[2] - box[0]
     max_h = box[3] - box[1]
@@ -159,6 +191,7 @@ def ensure_claudesec_hero() -> Path:
     out = GENERATED_ASSETS / "claudesec-hero.png"
     if out.exists():
         return out
+    _require_pillow()
     image = Image.new("RGBA", (1600, 900), (250, 247, 243, 255))
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((40, 40, 1560, 860), radius=36, fill=(255, 252, 248, 255), outline=rgb(LINE), width=3)
@@ -196,6 +229,7 @@ def ensure_qr(name: str, url: str) -> Path:
 
 
 def add_framed_image(base: Image.Image, draw: ImageDraw.ImageDraw, path: Path, box: tuple[int, int, int, int], label: str | None = None) -> None:
+    _require_pillow()
     rounded_rect(draw, box, fill="#FFFDFC", outline="#D9DDE6", width=2, radius=26)
     src = Image.open(path)
     if src.mode in ("RGBA", "LA") or (src.mode == "P" and "transparency" in src.info):
@@ -222,6 +256,7 @@ def add_framed_image(base: Image.Image, draw: ImageDraw.ImageDraw, path: Path, b
 
 
 def new_slide(bg: str = BG) -> tuple[Image.Image, ImageDraw.ImageDraw]:
+    _require_pillow()
     image = Image.new("RGBA", (WIDTH, HEIGHT), rgb(bg) + (255,))
     draw = ImageDraw.Draw(image)
     return image, draw
