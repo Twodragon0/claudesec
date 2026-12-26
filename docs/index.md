@@ -29,7 +29,7 @@ npx claudesec dashboard       # Full scan + dashboard
 | [DevSecOps](devsecops/pipeline.md) | CI/CD pipeline, supply chain, threat modeling |
 | [AI Security](ai/llm-security-checklist.md) | LLM Top 10, MITRE ATLAS, prompt injection |
 | [Compliance](compliance/isms-p.md) | ISMS-P, ISO 27001, NIST CSF, ISO 42001 |
-| [Architecture](architecture/) | System diagrams, scan flow, security domains |
+| [Architecture](architecture/README.md) | System diagrams, scan flow, security domains |
 | [GitHub Security](github/security-features.md) | Actions security, branch protection, CodeQL |
 
 ## Features
