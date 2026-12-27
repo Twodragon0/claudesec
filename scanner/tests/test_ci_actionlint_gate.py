@@ -111,13 +111,13 @@ _SC_VER_RE = re.compile(
 )
 _SC_SHA_RE = re.compile(r"^\s*SHELLCHECK_SHA256\s*:\s*([0-9a-f]{64})\b", re.M)
 #: THE WHOLE LINE, both ends. As a bare `re.search` this accepted
-#: `… grep -qx "version: ${SHELLCHECK_VERSION}" || true` — measured: the
+#: `… grep -Fx "version: ${SHELLCHECK_VERSION}" >/dev/null || true` — measured: the
 #: assertion is then a no-op, and combined with an `export PATH` that APPENDS
 #: instead of prepending, the job silently lints with the runner image's
 #: shellcheck while every check here stays quiet. Either half alone is
 #: fail-closed; together they are not.
 _SC_VERSION_ASSERT_RE = re.compile(
-    r'^\s*shellcheck --version \| grep -qx "version: \$\{SHELLCHECK_VERSION\}"\s*$',
+    r'^\s*shellcheck --version \| grep -Fx "version: \$\{SHELLCHECK_VERSION\}" >/dev/null\s*$',
     re.M,
 )
 SHELL_LINT_JOB = "shell-lint"
@@ -282,7 +282,7 @@ def actionlint_gate_problems(lint_text: str) -> list:
     if not _SC_VERSION_ASSERT_RE.search(executed):
         problems.append(
             f"job `{JOB}` does not ASSERT the installed shellcheck version "
-            "(anchored `grep -qx`). Downloading a pinned archive and then "
+            "(anchored `grep -Fx`). Downloading a pinned archive and then "
             "linting with whatever is first on PATH is a pin that pins nothing."
         )
 
@@ -420,7 +420,7 @@ class TestTheActionlintGuardIsNonVacuous(unittest.TestCase):
         substitution that is not an assertion. `(` is excluded from the
         command-position class precisely so that echo cannot stand in."""
         self._mutate(
-            '\n          shellcheck --version | grep -qx "version: ${SHELLCHECK_VERSION}"\n',
+            '\n          shellcheck --version | grep -Fx "version: ${SHELLCHECK_VERSION}" >/dev/null\n',
             "\n",
             "installed version never asserted",
         )
@@ -475,8 +475,8 @@ class TestTheActionlintGuardIsNonVacuous(unittest.TestCase):
         PATH — but combined with an `export PATH` that APPENDS, the job lints
         with the runner image's copy and nothing says so."""
         self._mutate(
-            'grep -qx "version: ${SHELLCHECK_VERSION}"\n',
-            'grep -qx "version: ${SHELLCHECK_VERSION}" || true\n',
+            'grep -Fx "version: ${SHELLCHECK_VERSION}" >/dev/null\n',
+            'grep -Fx "version: ${SHELLCHECK_VERSION}" >/dev/null || true\n',
             "assertion neutered with || true",
         )
 

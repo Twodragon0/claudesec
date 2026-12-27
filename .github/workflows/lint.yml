@@ -613,7 +613,7 @@ jobs:
           export PATH="/tmp/scbin:${PATH}"
           # EXACT version, anchored whole with `-x`: a substring match would
           # accept 0.11.0-rc or a 0.1.1 that happens to contain the digits.
-          shellcheck --version | grep -qx "version: ${SHELLCHECK_VERSION}"
+          shellcheck --version | grep -Fx "version: ${SHELLCHECK_VERSION}" >/dev/null
           echo "shellcheck: $(shellcheck --version | awk '/version:/{print $2}')"
           url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
           curl -fsSL --retry 3 -o /tmp/actionlint.tgz "$url"
@@ -1403,7 +1403,7 @@ jobs:
         run: |
           failed=0
           while IFS= read -r -d '' f; do
-            if ! head -1 "$f" | grep -q '^---$'; then
+            if ! head -1 "$f" | grep -xF -- '---' >/dev/null; then
               echo "::error file=$f::Missing YAML frontmatter"
               failed=1
             fi
@@ -1500,7 +1500,7 @@ jobs:
               "x-frame-options: SAMEORIGIN" \
               "x-content-type-options: nosniff" \
               "referrer-policy: strict-origin-when-cross-origin" ; do
-              if ! printf '%s' "$hdrs" | tr -d '\r' | grep -qiF "$want"; then
+              if ! printf '%s' "$hdrs" | tr -d '\r' | grep -iF -- "$want" >/dev/null; then
                 echo "::error::${url} is missing header '${want}'"
                 printf '%s\n' "$hdrs"
                 docker compose logs dashboard
